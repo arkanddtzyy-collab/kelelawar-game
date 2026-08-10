@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bat Adventure Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #121212;
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        h1 { margin-bottom: 10px; }
+        canvas {
+            border: 3px solid #ff0055;
+            background-color: #1a1a2e;
+            box-shadow: 0 0 20px rgba(2ff, 0, 85, 0.3);
+        }
+        p { margin-top: 10px; color: #aaa; }
+    </style>
+</head>
+<body>
+
+    <h1>🦇 Bat Escape</h1>
+    <canvas id="gameCanvas" width="400" height="500"></canvas>
+    <p>Tekan <strong>SPASI</strong> atau <strong>Klik Layar</strong> untuk membuat kelelawar terbang!</p>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // Karakter Kelelawar
+        let bat = {
+            x: 50,
+            y: 200,
+            size: 15,
+            gravity: 0.25,
+            lift: -5.5,
+            velocity: 0
+        };
+
+        // Rintangan (Pilar)
+        let obstacles = [];
+        let frameCount = 0;
+        let score = 0;
+        let gameOver = false;
+
+        function drawBat() {
+            ctx.fillStyle = "#a855f7"; // Warna kelelawar (ungu)
+            ctx.beginPath();
+            ctx.arc(bat.x, bat.y, bat.size, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sayap Sederhana
+            ctx.fillStyle = "#7e22ce";
+            ctx.beginPath();
+            ctx.ellipse(bat.x - 10, bat.y - 2, 12, 5, Math.PI / 4, 0, Math.PI * 2);
+            ctx.ellipse(bat.x + 10, bat.y - 2, 12, 5, -Math.PI / 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function createObstacle() {
+            let gap = 120;
+            let minHeight = 50;
+            let maxHeight = canvas.height - gap - minHeight;
+            let topHeight = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
+
+            obstacles.push({
+                x: canvas.width,
+                width: 40,
+                top: topHeight,
+                bottom: canvas.height - (topHeight + gap),
+                passed: false
+            });
+        }
+
+        function update() {
+            if (gameOver) return;
+
+            // Gravitasi kelelawar
+            bat.velocity += bat.gravity;
+            bat.y += bat.velocity;
+
+            // Batas atas dan bawah
+            if (bat.y + bat.size > canvas.height || bat.y - bat.size < 0) {
+                gameOver = true;
+            }
+
+            // Buat rintangan tiap 120 frame
+            frameCount++;
+            if (frameCount % 120 === 0) {
+                createObstacle();
+            }
+
+            // Update posisi rintangan
+            for (let i = 0; i < obstacles.length; i++) {
+                let obs = obstacles[i];
+                obs.x -= 2;
+
+                // Deteksi Tabrakan
+                if (
+                    bat.x + bat.size > obs.x &&
+                    bat.x - bat.size < obs.x + obs.width &&
+                    (bat.y - bat.size < obs.top || bat.y + bat.size > canvas.height - obs.bottom)
+                ) {
+                    gameOver = true;
+                }
+
+                // Tambah Skor
+                if (obs.x + obs.width < bat.x && !obs.passed) {
+                    score++;
+                    obs.passed = true;
+                }
+            }
+
+            // Hapus rintangan yang lewat
+            if (obstacles.length > 0 && obstacles[0].x < -40) {
+                obstacles.shift();
+            }
+        }
+
+        function draw() {
+            // Bersihkan Layar
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Gambar Rintangan
+            ctx.fillStyle = "#22c55e";
+            for (let obs of obstacles) {
+                ctx.fillRect(obs.x, 0, obs.width, obs.top);
+                ctx.fillRect(obs.x, canvas.height - obs.bottom, obs.width, obs.bottom);
+            }
+
+            // Gambar Kelelawar
+            drawBat();
+
+            // Gambar Skor
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "20px Arial";
+            ctx.fillText("Skor: " + score, 15, 30);
+
+            // Layar Game Over
+            if (gameOver) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = "#ff4444";
+                ctx.font = "30px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("GAME OVER", canvas.width / 2, 220);
+
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "16px Arial";
+                ctx.fillText("Skor Akhir: " + score, canvas.width / 2, 260);
+                ctx.fillText("Tekan SPASI untuk main lagi", canvas.width / 2, 300);
+                ctx.textAlign = "left";
+            }
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function flap() {
+            if (gameOver) {
+                // Reset Game
+                bat.y = 200;
+                bat.velocity = 0;
+                obstacles = [];
+                score = 0;
+                frameCount = 0;
+                gameOver = false;
+            } else {
+                bat.velocity = bat.lift;
+            }
+        }
+
+        // Kontrol
+        window.addEventListener("keydown", (e) => {
+            if (e.code === "Space") flap();
+        });
+        canvas.addEventListener("click", flap);
+
+        // Jalankan game
+        gameLoop();
+    </script>
+</body>
+</html>
